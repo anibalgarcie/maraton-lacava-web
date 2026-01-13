@@ -150,27 +150,88 @@ document.addEventListener("DOMContentLoaded", () => {
 
     btnReset.addEventListener('click', () => {
         if (!isRaceLocked) return; 
-        if(!confirm("¿Resetear carrera completamente?")) return;
-        
+
+        if(!confirm("¿Resetear carrera? Se guardará en el historial y se reiniciará todo.")) return;
+
+        // --- 1. GUARDAR EN HISTORIAL ANTES DE BORRAR ---
+        saveRaceToHistory();
+
+        // --- 2. LOGICA DE RESETEO (Lo que ya tenías) ---
         stopTimer();
         isRunning = false;
         isRaceLocked = false; 
         isRaceFinished = false;
         totalSeconds = 0; 
         
-        // Limpiar todas las llaves de control
         localStorage.setItem(KEY_TIME, 0);
         localStorage.setItem(KEY_FINISHED, 'false');
         localStorage.removeItem(KEY_START_TIME);
         
+        // Limpiamos también la simulación para empezar de cero
+        localStorage.removeItem('carrera_simulacion_progreso');
+
         saveState(); 
         updateDisplay();
         renderTable();
         
         elStatus.innerText = "NO INICIADA";
         elStatus.style.color = "#333";
-        showNotification("Carrera reseteada");
+        showNotification("Carrera guardada en historial y reseteada");
     });
+
+    // --- AGREGA ESTA FUNCIÓN NUEVA AL FINAL DE admin.js ---
+
+    function saveRaceToHistory() {
+        // Solo guardamos si el cronómetro avanzó algo
+        if (totalSeconds < 10) return; 
+
+        const KEY_HISTORY = 'carrera_historial_data';
+        const KEY_SIMULATION = 'carrera_simulacion_progreso'; 
+
+        // 1. Obtener fecha actual
+        const now = new Date();
+        const fechaStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+
+        // 2. Obtener datos de la simulación (Resultados finales)
+        let simData = JSON.parse(localStorage.getItem(KEY_SIMULATION)) || [];
+        
+        // Si no hay simulación (raro), intentamos con runners base
+        if (simData.length === 0) {
+            simData = JSON.parse(localStorage.getItem(KEY_RUNNERS)) || [];
+        }
+
+        // 3. Calcular estadísticas
+        const totalParticipantes = simData.filter(r => r.presente).length;
+        const totalDQ = simData.filter(r => r.estado === 'dq').length;
+        const isFinished = localStorage.getItem('carrera_finalizada') === 'true';
+
+        // 4. Calcular Podio (Top 3)
+        // Ordenamos por llegada (estado 'fin' y posición)
+        const sortedRunners = simData
+            .filter(r => r.presente && r.estado === 'fin') // Solo los que terminaron
+            .sort((a, b) => a.pos - b.pos) // Ordenar por posición (1, 2, 3...)
+            .slice(0, 3); // Tomar los primeros 3
+
+        const podioNames = sortedRunners.map(r => r.nombre);
+
+        // 5. Crear objeto de carrera
+        const newRaceRecord = {
+            id: Date.now(),
+            fecha: fechaStr,
+            duracion: document.getElementById('hours').innerText + ":" + 
+                      document.getElementById('minutes').innerText + ":" + 
+                      document.getElementById('seconds').innerText,
+            terminada: isFinished,
+            total_participantes: totalParticipantes,
+            total_dq: totalDQ,
+            podio: podioNames
+        };
+
+        // 6. Guardar en Array de Historial
+        let history = JSON.parse(localStorage.getItem(KEY_HISTORY)) || [];
+        history.push(newRaceRecord);
+        localStorage.setItem(KEY_HISTORY, JSON.stringify(history));
+    }
 
     // --- CARGA DE DATOS ---
     const nombresDB = ["Jose", "Maria", "Pedro", "Ana", "Luis", "Carmen", "Carlos", "Elena", "Miguel", "Sofia", "David", "Laura"];
