@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const KEY_FINISHED = 'carrera_finalizada'; // Bandera de fin
     const KEY_START_TIME = 'carrera_timestamp_inicio'; // Hora real de salida
 
-    const MIN_RUNNERS = 5;
+    const MIN_RUNNERS = 2;
 
     let timerInterval = null;
     let totalSeconds = 0; 
